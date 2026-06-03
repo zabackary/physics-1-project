@@ -21,6 +21,9 @@ class CollisionObject:
     def momentum(self):
         return self.mass * self.velocity
 
+    def kinetic_energy(self):
+        return 0.5 * self.mass * self.velocity**2
+
 
 class CollisionSystem:
     class Instant:
@@ -34,6 +37,12 @@ class CollisionSystem:
                 return 0
             return sum(obj.mass * obj.position for obj in self.objs) / total_mass
 
+        def total_momentum(self):
+            return sum(obj.mass * obj.velocity for obj in self.objs)
+
+        def total_kinetic_energy(self):
+            return sum(obj.kinetic_energy() for obj in self.objs)
+
     objects: list[CollisionObject]
     cor: float
     instants: list[Instant]
@@ -42,9 +51,6 @@ class CollisionSystem:
         self.objects = objects
         self.cor = cor  # Coefficient of restitution, 1 for perfectly elastic collisions
         self.instants = [self.Instant(0, deepcopy(objects))]
-
-    def total_momentum(self):
-        return sum(obj.mass * obj.velocity for obj in self.objects)
 
     def _step(self, dt: float):
         for obj in self.objects:

@@ -115,7 +115,6 @@ class MomentumExplanationScene(VoiceoverScene):
 
 
 class MomentumConservationScene(VoiceoverScene):
-
     def construct(self):
         self.set_speech_service(GTTSService())
 
@@ -232,7 +231,10 @@ class MomentumConservationScene(VoiceoverScene):
                 graph_B_momentum.animate.set_stroke(opacity=0.1),
             )
             graph_total_momentum = ax.plot(
-                lambda t: system.total_momentum(), x_range=[0, 5], color=GREEN
+                # we use the first instant's total momentum because momentum is conserved
+                lambda t: system.instants[0].total_momentum(),
+                x_range=[0, 5],
+                color=GREEN,
             )
             self.play(Create(graph_total_momentum))
 
@@ -244,7 +246,9 @@ class MomentumConservationScene(VoiceoverScene):
                 font_size=18,
             ).to_edge(DOWN, buff=0.5)
             # animate a dot tracing along the total momentum graph to show that it's constant
-            dot = Dot(color=GREEN).move_to(ax.c2p(0, system.total_momentum()))
+            dot = Dot(color=GREEN).move_to(
+                ax.c2p(0, system.instants[0].total_momentum())
+            )
             self.play(Create(dot))
             self.play(
                 MoveAlongPath(dot, graph_total_momentum),
