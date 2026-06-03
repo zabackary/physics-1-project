@@ -1,0 +1,140 @@
+from manim import *
+from collision import CollisionSystem
+
+
+def animate_system(
+    scene: Scene,
+    system: CollisionSystem,
+    x_range: list[float] = [-10.0, 10.0, 1.0],
+    draw_center_of_mass: bool = False,
+    highlight_center_of_mass: bool = False,
+):
+    nl = NumberLine(x_range=x_range, length=10, include_numbers=True)
+
+    # Make the circles for each object
+    object_renders = VGroup()
+    velocity_arrows = VGroup()
+    for obj in system.instants[0].objs:
+        box = Rectangle(
+            width=2 * nl.n2p(obj.radius)[0],
+            height=2 * nl.n2p(obj.radius)[0] * obj.mass,
+            color=obj.color,
+            fill_color=obj.color,
+            fill_opacity=0.4,
+        )
+        mass_label = MathTex(r"\qty{%.0f}{\kilo\gram}" % obj.mass).scale(0.4)
+        mass_label.move_to(box.get_center())
+        object_render = VDict({"box": box, "label": mass_label})
+        object_render.move_to(
+            (
+                nl.n2p(obj.position)[0],
+                nl.n2p(obj.radius)[0] * obj.mass,
+                0.0,
+            )
+        )
+        object_renders.add(object_render)
+        velocity_arrow = Arrow(
+            start=(
+                object_render.get_right()
+                if obj.velocity >= 0
+                else object_render.get_left()
+            ),
+            end=(
+                object_render.get_right()
+                if obj.velocity >= 0
+                else object_render.get_left()
+            )
+            + RIGHT * nl.n2p(obj.velocity)[0],
+            buff=0.0,
+            stroke_width=1.0,
+        ).set_color(obj.color)
+        velocity_arrows.add(velocity_arrow)
+    scene.play(Write(nl), Create(velocity_arrows), Create(object_renders))
+
+    # Make the center of mass
+    com_dot = Dot(color=GREEN, radius=0.15).move_to(
+        nl.n2p(system.instants[0].center_of_mass())
+    )
+    if draw_center_of_mass:
+        scene.play(Create(com_dot))
+    if highlight_center_of_mass:
+        com_circle = Circle(color=GREEN, radius=0.5).move_to(com_dot)
+        scene.play(Create(com_circle))
+        com_circle_small = Circle(color=GREEN, radius=0.1).move_to(com_dot)
+        scene.play(Transform(com_circle, com_circle_small))
+        scene.remove(com_circle)
+
+    t_tracker = ValueTracker(0.0)
+
+    # Make a label for t (to avoid rendering a bunch of LaTeX, normal text is used)
+    label_t = MathTex(r"t = \qty{0.00}{\second}").move_to(DOWN * 2)
+    label_t.add_updater(
+        lambda m: m.become(
+            MathTex(r"t = \qty{%.2f}{\second}" % t_tracker.get_value()).move_to(
+                DOWN * 2
+            )
+        )
+    )
+    scene.play(Write(label_t))
+
+    def at(t_val):
+        # Find the instant immediately before t_val
+        for i in range(len(system.instants) - 1):
+            if system.instants[i].time <= t_val < system.instants[i + 1].time:
+                return system.instants[i]
+        return system.instants[-1]
+
+    def object_renders_updater(object_renders):
+        for i, object_render in enumerate(object_renders):
+            object_render.move_to(
+                (
+                    nl.n2p(at(t_tracker.get_value()).objs[i].position)[0],
+                    object_render.get_center()[1],
+                    0.0,
+                )
+            )
+
+    def velocity_arrows_updater(velocity_arrows):
+        for i, velocity_arrow in enumerate(velocity_arrows):
+            velocity = at(t_tracker.get_value()).objs[i].velocity
+            velocity_arrow.put_start_and_end_on(
+                (
+                    object_renders[i].get_right()
+                    if velocity >= 0
+                    else object_renders[i].get_left()
+                ),
+                (
+                    object_renders[i].get_right()
+                    if velocity >= 0
+                    else object_renders[i].get_left()
+                )
+                + RIGHT * nl.n2p(velocity)[0],
+            )
+
+    def com_updater(dot):
+        dot.move_to(nl.n2p(at(t_tracker.get_value()).center_of_mass()))
+
+    object_renders.add_updater(object_renders_updater)
+    velocity_arrows.add_updater(velocity_arrows_updater)
+    if draw_center_of_mass:
+        com_dot.add_updater(com_updater)
+    scene.play(
+        t_tracker.animate.set_value(system.instants[-1].time),
+        run_time=system.instants[-1].time,
+        rate_func=linear,
+    )
+    object_renders.remove_updater(object_renders_updater)
+    velocity_arrows.remove_updater(velocity_arrows_updater)
+    if draw_center_of_mass:
+        com_dot.remove_updater(com_updater)
+
+    scene.wait(1)
+    animations = [
+        Unwrite(nl),
+        FadeOut(object_renders),
+        FadeOut(velocity_arrows),
+        FadeOut(label_t),
+    ]
+    if draw_center_of_mass:
+        animations.append(FadeOut(com_dot))
+    scene.play(*animations)

@@ -1,9 +1,9 @@
-from copy import deepcopy, copy
-
 from manim import *
 from manim_voiceover import VoiceoverScene
 from manim_voiceover.services.gtts import GTTSService
-import numpy as np
+
+from collision_animation import animate_system
+from collision import CollisionObject, CollisionSystem
 
 config.tex_template.add_to_preamble(r"\usepackage{siunitx}")
 
@@ -15,8 +15,6 @@ class OpeningScene(VoiceoverScene):
         t1 = Text("What are collisions?")
         self.play(Write(t1))
         self.wait(1)
-
-        self.next_section(skip_animations=True)
 
         with self.voiceover(
             "Collisions happen all the time in our everyday lives, but today, we'll use a simpler definition: collisions are when two objects 'hit' each other."
@@ -117,68 +115,6 @@ class MomentumExplanationScene(VoiceoverScene):
 
 
 class MomentumConservationScene(VoiceoverScene):
-    class CollisionObject:
-        def __init__(
-            self,
-            mass: float,
-            velocity: float,
-            position: float,
-            color: ManimColor,
-            radius: float = 0.5,
-        ):
-            self.mass = mass
-            self.velocity = velocity
-            self.position = position
-            self.color = color
-            self.radius = radius
-
-        def momentum(self):
-            return self.mass * self.velocity
-
-    @staticmethod
-    def center_of_mass(objects: list["MomentumConservationScene.CollisionObject"]):
-        total_mass = sum(obj.mass for obj in objects)
-        if total_mass == 0:
-            return 0
-        return sum(obj.mass * obj.position for obj in objects) / total_mass
-
-    class CollisionSystem:
-        def __init__(
-            self, objects: list["MomentumConservationScene.CollisionObject"], cor=1
-        ):
-            self.objects = objects
-            self.cor = (
-                cor  # Coefficient of restitution, 1 for perfectly elastic collisions
-            )
-
-        def total_momentum(self):
-            return sum(obj.mass * obj.velocity for obj in self.objects)
-
-        def step(self, dt: float):
-            for obj in self.objects:
-                obj.position += obj.velocity * dt
-
-            for i in range(len(self.objects)):
-                for j in range(i + 1, len(self.objects)):
-                    if (
-                        abs(self.objects[i].position - self.objects[j].position)
-                        < self.objects[i].radius + self.objects[j].radius
-                    ):
-                        # Collision detected
-                        m1, v1 = self.objects[i].mass, self.objects[i].velocity
-                        m2, v2 = self.objects[j].mass, self.objects[j].velocity
-                        # we didn't study coefficient of restitution, but here's the math anyways courtesy of Google
-                        new_v1 = (m1 - self.cor * m2) / (m1 + m2) * v1 + (
-                            1 + self.cor
-                        ) * m2 / (m1 + m2) * v2
-                        new_v2 = (m2 - self.cor * m1) / (m1 + m2) * v2 + (
-                            1 + self.cor
-                        ) * m1 / (m1 + m2) * v1
-                        self.objects[i].velocity = new_v1
-                        self.objects[j].velocity = new_v2
-
-        def center_of_mass(self):
-            return MomentumConservationScene.center_of_mass(self.objects)
 
     def construct(self):
         self.set_speech_service(GTTSService())
@@ -206,183 +142,18 @@ class MomentumConservationScene(VoiceoverScene):
 
         dt = 0.01
 
-        def generate_system(
-            system: "MomentumConservationScene.CollisionSystem", length: float = 6.0
-        ) -> tuple[np.ndarray, list[list["MomentumConservationScene.CollisionObject"]]]:
-            ts = np.arange(0.0, length, dt)
-            objects: list[list["MomentumConservationScene.CollisionObject"]] = [
-                [] for _ in system.objects
-            ]
-            for _ in ts:
-                for i, obj in enumerate(system.objects):
-                    objects[i].append(copy(obj))
-                system.step(dt)
-            return ts, objects
-
-        def animate_system(
-            generated_system: tuple[
-                np.ndarray, list[list["MomentumConservationScene.CollisionObject"]]
-            ],
-            x_range: list[float] = [-10.0, 10.0, 1.0],
-            draw_center_of_mass: bool = False,
-            highlight_center_of_mass: bool = False,
-        ):
-            ts, objects = generated_system
-            nl = NumberLine(x_range=x_range, length=10, include_numbers=True)
-
-            # Make the circles for each object
-            object_renders = VGroup()
-            velocity_arrows = VGroup()
-            for obj in objects:
-                box = Rectangle(
-                    width=2 * nl.n2p(obj[0].radius)[0],
-                    height=2 * nl.n2p(obj[0].radius)[0] * obj[0].mass,
-                    color=obj[0].color,
-                    fill_color=obj[0].color,
-                    fill_opacity=0.4,
-                )
-                mass_label = MathTex(r"\qty{%.0f}{\kilo\gram}" % obj[0].mass).scale(0.4)
-                mass_label.move_to(box.get_center())
-                object_render = VDict({"box": box, "label": mass_label})
-                object_render.move_to(
-                    (
-                        nl.n2p(obj[0].position)[0],
-                        nl.n2p(obj[0].radius)[0] * obj[0].mass,
-                        0.0,
-                    )
-                )
-                object_renders.add(object_render)
-                velocity_arrow = Arrow(
-                    start=(
-                        object_render.get_right()
-                        if obj[0].velocity >= 0
-                        else object_render.get_left()
-                    ),
-                    end=(
-                        object_render.get_right()
-                        if obj[0].velocity >= 0
-                        else object_render.get_left()
-                    )
-                    + RIGHT * nl.n2p(obj[0].velocity)[0],
-                    buff=0.0,
-                    stroke_width=1.0,
-                ).set_color(obj[0].color)
-                velocity_arrows.add(velocity_arrow)
-            self.play(Write(nl), Create(velocity_arrows), Create(object_renders))
-
-            # Make the center of mass
-            com_dot = Dot(color=GREEN, radius=0.15).move_to(
-                nl.n2p(
-                    MomentumConservationScene.center_of_mass(
-                        [obj[0] for obj in objects]
-                    )
-                )
-            )
-            if draw_center_of_mass:
-                self.play(Create(com_dot))
-            if highlight_center_of_mass:
-                com_circle = Circle(color=GREEN, radius=0.5).move_to(com_dot)
-                self.play(Create(com_circle))
-                com_circle_small = Circle(color=GREEN, radius=0.1).move_to(com_dot)
-                self.play(Transform(com_circle, com_circle_small))
-                self.remove(com_circle)
-
-            t_tracker = ValueTracker(0.0)
-
-            # Make a label for t (to avoid rendering a bunch of LaTeX, normal text is used)
-            label_t = MathTex(r"t = \qty{0.00}{\second}").move_to(DOWN * 2)
-            label_t.add_updater(
-                lambda m: m.become(
-                    MathTex(r"t = \qty{%.2f}{\second}" % t_tracker.get_value()).move_to(
-                        DOWN * 2
-                    )
-                )
-            )
-            self.play(Write(label_t))
-
-            def at(t_val, object_ts):
-                idx = min(int(t_val / dt), len(object_ts) - 1)
-                return object_ts[idx]
-
-            def object_renders_updater(object_renders):
-                for i, object_render in enumerate(object_renders):
-                    object_render.move_to(
-                        (
-                            nl.n2p(at(t_tracker.get_value(), objects[i]).position)[0],
-                            object_render.get_center()[1],
-                            0.0,
-                        )
-                    )
-
-            def velocity_arrows_updater(velocity_arrows):
-                for i, velocity_arrow in enumerate(velocity_arrows):
-                    velocity = at(t_tracker.get_value(), objects[i]).velocity
-                    velocity_arrow.put_start_and_end_on(
-                        (
-                            object_renders[i].get_right()
-                            if velocity >= 0
-                            else object_renders[i].get_left()
-                        ),
-                        (
-                            object_renders[i].get_right()
-                            if velocity >= 0
-                            else object_renders[i].get_left()
-                        )
-                        + RIGHT * nl.n2p(velocity)[0],
-                    )
-
-            def com_updater(dot):
-                dot.move_to(
-                    nl.n2p(
-                        MomentumConservationScene.center_of_mass(
-                            [
-                                objects[i][
-                                    min(
-                                        int(t_tracker.get_value() / dt),
-                                        len(objects[i]) - 1,
-                                    )
-                                ]
-                                for i in range(len(objects))
-                            ]
-                        )
-                    )
-                )
-
-            object_renders.add_updater(object_renders_updater)
-            velocity_arrows.add_updater(velocity_arrows_updater)
-            if draw_center_of_mass:
-                com_dot.add_updater(com_updater)
-            self.play(
-                t_tracker.animate.set_value(ts[-1]), run_time=ts[-1], rate_func=linear
-            )
-            object_renders.remove_updater(object_renders_updater)
-            velocity_arrows.remove_updater(velocity_arrows_updater)
-            if draw_center_of_mass:
-                com_dot.remove_updater(com_updater)
-
-            self.wait(1)
-            animations = [
-                Unwrite(nl),
-                FadeOut(object_renders),
-                FadeOut(velocity_arrows),
-                FadeOut(label_t),
-            ]
-            if draw_center_of_mass:
-                animations.append(FadeOut(com_dot))
-            self.play(*animations)
-
         # Run the simulation for 0<=t<=10 and record the CollisionObject at each step
-        system = self.CollisionSystem(
+        system = CollisionSystem(
             [
-                self.CollisionObject(
+                CollisionObject(
                     mass=1.0, velocity=0.5, position=-3.0, color=RED, radius=0.2
                 ),
-                self.CollisionObject(
+                CollisionObject(
                     mass=2.0, velocity=-1.5, position=4.0, color=BLUE, radius=0.2
                 ),
             ]
         )
-        generated_system_1 = generate_system(system, length=5)
+        system.simulate(5, dt)
 
         with self.voiceover(
             "Let's look at an example collision of two objects. You can see that the boxes 'bounce' off each other at around t=3 seconds, which is when the collision happens."
@@ -392,7 +163,7 @@ class MomentumConservationScene(VoiceoverScene):
                 .scale(0.4)
                 .set_color(GREEN)
             )
-            animate_system(generated_system_1, x_range=[-5, 5, 1])
+            animate_system(self, system, x_range=[-5, 5, 1])
 
         with self.voiceover(
             "Here's a graph of that collision, where the x-axis is time and the y-axis is position."
@@ -410,14 +181,14 @@ class MomentumConservationScene(VoiceoverScene):
             self.play(Create(ax), Create(labels))
 
             graph_A = ax.plot_line_graph(
-                x_values=generated_system_1[0],
-                y_values=[obj.position for obj in generated_system_1[1][0]],
+                x_values=[instant.time for instant in system.instants],
+                y_values=[instant.objs[0].position for instant in system.instants],
                 line_color=RED,
                 add_vertex_dots=False,
             )
             graph_B = ax.plot_line_graph(
-                x_values=generated_system_1[0],
-                y_values=[obj.position for obj in generated_system_1[1][1]],
+                x_values=[instant.time for instant in system.instants],
+                y_values=[instant.objs[1].position for instant in system.instants],
                 line_color=BLUE,
                 add_vertex_dots=False,
             )
@@ -437,14 +208,14 @@ class MomentumConservationScene(VoiceoverScene):
             )
 
             graph_A_momentum = ax.plot_line_graph(
-                x_values=generated_system_1[0],
-                y_values=[obj.momentum() for obj in generated_system_1[1][0]],
+                x_values=[instant.time for instant in system.instants],
+                y_values=[instant.objs[0].momentum() for instant in system.instants],
                 line_color=RED,
                 add_vertex_dots=False,
             )
             graph_B_momentum = ax.plot_line_graph(
-                x_values=generated_system_1[0],
-                y_values=[obj.momentum() for obj in generated_system_1[1][1]],
+                x_values=[instant.time for instant in system.instants],
+                y_values=[instant.objs[1].momentum() for instant in system.instants],
                 line_color=BLUE,
                 add_vertex_dots=False,
             )
@@ -498,7 +269,8 @@ class MomentumConservationScene(VoiceoverScene):
             self.play(Write(t_center_of_mass))
             self.play(t_center_of_mass.animate.to_edge(UP, buff=1).scale(0.8))
             animate_system(
-                generated_system_1,
+                self,
+                system,
                 x_range=[-5, 5, 1],
                 draw_center_of_mass=True,
                 highlight_center_of_mass=True,
@@ -507,22 +279,25 @@ class MomentumConservationScene(VoiceoverScene):
         with self.voiceover(
             "This is even true when there are more than two objects colliding, like in this example!"
         ):
-            system_with_three_objects = self.CollisionSystem(
+            system_with_three_objects = CollisionSystem(
                 [
-                    self.CollisionObject(
+                    CollisionObject(
                         mass=1.0, velocity=0.5, position=-5.0, color=RED, radius=0.2
                     ),
-                    self.CollisionObject(
+                    CollisionObject(
                         mass=2.0, velocity=-1.5, position=3.0, color=BLUE, radius=0.2
                     ),
-                    self.CollisionObject(
+                    CollisionObject(
                         mass=1.5, velocity=1.0, position=-2.0, color=YELLOW, radius=0.2
                     ),
                 ]
             )
-            animated_system_3 = generate_system(system_with_three_objects, length=5)
+            system_with_three_objects.simulate(5, dt)
             animate_system(
-                animated_system_3, x_range=[-6, 6, 1], draw_center_of_mass=True
+                self,
+                system_with_three_objects,
+                x_range=[-6, 6, 1],
+                draw_center_of_mass=True,
             )
 
         self.play(

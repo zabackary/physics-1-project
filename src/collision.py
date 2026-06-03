@@ -1,0 +1,82 @@
+from copy import deepcopy
+
+from manim import ManimColor
+
+
+class CollisionObject:
+    def __init__(
+        self,
+        mass: float,
+        velocity: float,
+        position: float,
+        color: ManimColor,
+        radius: float = 0.5,
+    ):
+        self.mass = mass
+        self.velocity = velocity
+        self.position = position
+        self.color = color
+        self.radius = radius
+
+    def momentum(self):
+        return self.mass * self.velocity
+
+
+class CollisionSystem:
+    class Instant:
+        def __init__(self, time: float, objs: list[CollisionObject]):
+            self.time = time
+            self.objs = objs
+
+        def center_of_mass(self):
+            total_mass = sum(obj.mass for obj in self.objs)
+            if total_mass == 0:
+                return 0
+            return sum(obj.mass * obj.position for obj in self.objs) / total_mass
+
+    objects: list[CollisionObject]
+    cor: float
+    instants: list[Instant]
+
+    def __init__(self, objects: list[CollisionObject], cor=1):
+        self.objects = objects
+        self.cor = cor  # Coefficient of restitution, 1 for perfectly elastic collisions
+        self.instants = [self.Instant(0, deepcopy(objects))]
+
+    def total_momentum(self):
+        return sum(obj.mass * obj.velocity for obj in self.objects)
+
+    def _step(self, dt: float):
+        for obj in self.objects:
+            obj.position += obj.velocity * dt
+
+        for i in range(len(self.objects)):
+            for j in range(i + 1, len(self.objects)):
+                if (
+                    abs(self.objects[i].position - self.objects[j].position)
+                    < self.objects[i].radius + self.objects[j].radius
+                ):
+                    # Collision detected
+                    m1, v1 = self.objects[i].mass, self.objects[i].velocity
+                    m2, v2 = self.objects[j].mass, self.objects[j].velocity
+                    # we didn't study coefficient of restitution, but here's the math anyways courtesy of Google
+                    new_v1 = (m1 - self.cor * m2) / (m1 + m2) * v1 + (
+                        1 + self.cor
+                    ) * m2 / (m1 + m2) * v2
+                    new_v2 = (m2 - self.cor * m1) / (m1 + m2) * v2 + (
+                        1 + self.cor
+                    ) * m1 / (m1 + m2) * v1
+                    self.objects[i].velocity = new_v1
+                    self.objects[j].velocity = new_v2
+
+    def simulate(self, total_time: float, dt: float):
+        time = 0
+        while time < total_time:
+            self._step(dt)
+            self.instants.append(
+                self.Instant(
+                    time,
+                    deepcopy(self.objects),
+                )
+            )
+            time += dt
