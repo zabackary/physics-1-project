@@ -283,9 +283,9 @@ class MomentumConservationScene(VoiceoverScene):
             if highlight_center_of_mass:
                 com_circle = Circle(color=GREEN, radius=0.5).move_to(com_dot)
                 self.play(Create(com_circle))
-                com_circle_small = Circle(color=GREEN, radius=0.3).move_to(com_dot)
+                com_circle_small = Circle(color=GREEN, radius=0.1).move_to(com_dot)
                 self.play(Transform(com_circle, com_circle_small))
-                self.play(FadeOut(com_circle))
+                self.remove(com_circle)
 
             t_tracker = ValueTracker(0.0)
 
@@ -524,3 +524,7 @@ class MomentumConservationScene(VoiceoverScene):
             animate_system(
                 animated_system_3, x_range=[-6, 6, 1], draw_center_of_mass=True
             )
+
+        self.play(
+            Unwrite(t_center_of_mass),
+        )
