@@ -1,3 +1,9 @@
+# Nix and direnv-related things
+.direnv/
+
+# Manim
+media/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
