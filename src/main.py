@@ -1,3 +1,5 @@
+from typing import Callable
+
 from manim import *
 from manim_voiceover import VoiceoverScene
 from manim_voiceover.services.gtts import GTTSService
@@ -6,6 +8,8 @@ from collision_animation import animate_system
 from collision import CollisionObject, CollisionSystem
 
 config.tex_template.add_to_preamble(r"\usepackage{siunitx}")
+
+dt = 0.01
 
 
 class OpeningScene(VoiceoverScene):
@@ -138,8 +142,6 @@ class MomentumConservationScene(VoiceoverScene):
             self.play(
                 FadeOut(t_momentum_conserved),
             )
-
-        dt = 0.01
 
         # Run the simulation for 0<=t<=10 and record the CollisionObject at each step
         system = CollisionSystem(
@@ -307,3 +309,141 @@ class MomentumConservationScene(VoiceoverScene):
         self.play(
             Unwrite(t_center_of_mass),
         )
+
+
+class ElasticAndInelasticScene(VoiceoverScene):
+    def construct(self):
+        self.set_speech_service(GTTSService())
+
+        with self.voiceover(
+            "We've only looked at one type of collision so far, but as you may have noticed, it's possible for objects to stick together after a collision, "
+            "or for them to lose energy in other ways like deformation, heat, sound, and more."
+        ):
+            t_types_of_collisions = Text("Types of collisions")
+            self.play(Write(t_types_of_collisions))
+
+        self.play(t_types_of_collisions.animate.to_edge(UP, buff=0.5).scale(0.8))
+
+        with self.voiceover(
+            "There are two types of collisions: elastic collisions and inelastic collisions."
+        ):
+            t_elastic = MarkupText("<b>Elastic</b> collisions")
+            t_inelastic = MarkupText("<b>Inelastic</b> collisions")
+            self.play(Write(t_elastic))
+            self.wait(1)
+            self.play(Transform(t_elastic, t_inelastic))
+            self.wait(1)
+            self.play(FadeOut(t_elastic))
+
+        with self.voiceover(
+            "We already looked at elastic collisions, where the objects bounce off each other and no kinetic energy is lost. But what about inelastic collisions?"
+        ):
+            self.wait(2)
+            t_inelastic_explanation = MarkupText(
+                "In <b>inelastic</b> collisions, the objects stick together and kinetic energy is lost."
+            ).scale(0.5)
+            self.play(Write(t_inelastic_explanation))
+
+        self.play(Unwrite(t_inelastic_explanation))
+
+        with self.voiceover(
+            "Watch the kinetic energy meter at the bottom. This time, I've made the blocks stick together, a completely inelastic collision."
+        ):
+            system_inelastic = CollisionSystem(
+                [
+                    CollisionObject(
+                        mass=1.0, velocity=0.5, position=-3.0, color=RED, radius=0.2
+                    ),
+                    CollisionObject(
+                        mass=2.0, velocity=-1.5, position=4.0, color=BLUE, radius=0.2
+                    ),
+                ],
+                cor=0.2,
+            )
+            system_inelastic.simulate(5, dt)
+            clean_up_inelastic: Callable[[], None] = animate_system(
+                self,
+                system_inelastic,
+                x_range=[-5, 5, 1],
+                draw_center_of_mass=True,
+                show_energy=True,
+                should_clean_up=False,
+            )  # type: ignore
+
+        with self.voiceover(
+            "Did you catch that? The center of mass still moved at a constant velocity, but the kinetic energy dropped from 2 J to 1 J when the blocks collided and almost stuck."
+        ):
+            t_inelastic_observation = (
+                MarkupText(
+                    "The center of mass still moves at a constant velocity, but kinetic energy is lost."
+                )
+                .scale(0.5)
+                .to_edge(DOWN, buff=0.5)
+            )
+            self.play(Write(t_inelastic_observation))
+            self.wait(3)
+            clean_up_inelastic()
+            self.play(FadeOut(t_inelastic_observation))
+
+        with self.voiceover(
+            "Energy is still conserved, but the kinetic energy changes to other types of energy. Most collisions are at least somewhat inelastic."
+        ):
+            # Some boxes with KE written in them morphing into boxes with heat/sound energy written in them
+            box_kinetic = Rectangle(
+                width=1.5, height=1.5, color=BLUE, fill_color=BLUE, fill_opacity=0.4
+            ).shift(LEFT + UP)
+            box_heat = Rectangle(
+                width=1.5, height=1.5, color=BLUE, fill_color=BLUE, fill_opacity=0.4
+            ).shift(LEFT + DOWN)
+            box_sound = Rectangle(
+                width=1.5, height=1.5, color=BLUE, fill_color=BLUE, fill_opacity=0.4
+            ).shift(RIGHT + UP)
+            box_kinetic_2 = Rectangle(
+                width=1.5, height=1.5, color=BLUE, fill_color=BLUE, fill_opacity=0.4
+            ).shift(RIGHT + DOWN)
+            ke_label = Text("Kinetic").scale(0.5).move_to(box_kinetic)
+            heat_label = Text("Kinetic").scale(0.5).move_to(box_heat)
+            sound_label = Text("Kinetic").scale(0.5).move_to(box_sound)
+            ke_label_2 = Text("Kinetic").scale(0.5).move_to(box_kinetic_2)
+            self.play(
+                Create(box_kinetic),
+                Create(box_heat),
+                Create(box_sound),
+                Create(box_kinetic_2),
+                Write(ke_label),
+                Write(heat_label),
+                Write(sound_label),
+                Write(ke_label_2),
+            )
+            self.wait(2)
+            self.play(
+                Transform(heat_label, Text("Heat").scale(0.5).move_to(box_heat)),
+                Transform(sound_label, Text("Sound").scale(0.5).move_to(box_sound)),
+                box_heat.animate.set_fill(color=RED).set_stroke(color=RED),
+                box_sound.animate.set_fill(color=YELLOW).set_stroke(color=YELLOW),
+            )
+            self.wait()
+            self.play(
+                FadeOut(box_kinetic),
+                Unwrite(ke_label),
+                FadeOut(box_kinetic_2),
+                Unwrite(ke_label_2),
+                FadeOut(box_heat),
+                Unwrite(heat_label),
+                FadeOut(box_sound),
+                Unwrite(sound_label),
+            )
+
+        self.play(
+            Unwrite(t_types_of_collisions),
+        )
+
+
+class WorkedOutProblemScene(VoiceoverScene):
+    def construct(self):
+        self.set_speech_service(GTTSService())
+
+        with self.voiceover(
+            "Let's work out a problem together. Two objects, one with mass 5 kg and velocity 3 m/s, and the other with mass 2 kg and velocity -1 m/s, collide head on. What are their velocities after the collision, assuming it's perfectly inelastic?"
+        ):
+            pass

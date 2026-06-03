@@ -1,5 +1,6 @@
 from manim import *
 from collision import CollisionSystem
+from typing import Callable
 
 
 def animate_system(
@@ -8,7 +9,9 @@ def animate_system(
     x_range: list[float] = [-10.0, 10.0, 1.0],
     draw_center_of_mass: bool = False,
     highlight_center_of_mass: bool = False,
-):
+    show_energy: bool = False,
+    should_clean_up: bool = True,
+) -> Callable[[], None] | None:
     nl = NumberLine(x_range=x_range, length=10, include_numbers=True)
 
     # Make the circles for each object
@@ -66,15 +69,15 @@ def animate_system(
 
     t_tracker = ValueTracker(0.0)
 
+    def label_tex(instant: CollisionSystem.Instant):
+        text = r"t = \qty{%.2f}{\second}" % instant.time
+        if show_energy:
+            text += r"\\"
+            text += r"KE = \qty{%.2f}{\joule}" % instant.total_kinetic_energy()
+        return MathTex(text).move_to(DOWN * 2)
+
     # Make a label for t (to avoid rendering a bunch of LaTeX, normal text is used)
-    label_t = MathTex(r"t = \qty{0.00}{\second}").move_to(DOWN * 2)
-    label_t.add_updater(
-        lambda m: m.become(
-            MathTex(r"t = \qty{%.2f}{\second}" % t_tracker.get_value()).move_to(
-                DOWN * 2
-            )
-        )
-    )
+    label_t = label_tex(system.instants[0]).move_to(DOWN * 2)
     scene.play(Write(label_t))
 
     def at(t_val):
@@ -83,6 +86,9 @@ def animate_system(
             if system.instants[i].time <= t_val < system.instants[i + 1].time:
                 return system.instants[i]
         return system.instants[-1]
+
+    def label_t_updater(label):
+        label.become(label_tex(at(t_tracker.get_value())).move_to(DOWN * 2))
 
     def object_renders_updater(object_renders):
         for i, object_render in enumerate(object_renders):
@@ -116,6 +122,7 @@ def animate_system(
 
     object_renders.add_updater(object_renders_updater)
     velocity_arrows.add_updater(velocity_arrows_updater)
+    label_t.add_updater(label_t_updater)
     if draw_center_of_mass:
         com_dot.add_updater(com_updater)
     scene.play(
@@ -125,16 +132,24 @@ def animate_system(
     )
     object_renders.remove_updater(object_renders_updater)
     velocity_arrows.remove_updater(velocity_arrows_updater)
+    label_t.remove_updater(label_t_updater)
     if draw_center_of_mass:
         com_dot.remove_updater(com_updater)
 
     scene.wait(1)
-    animations = [
-        Unwrite(nl),
-        FadeOut(object_renders),
-        FadeOut(velocity_arrows),
-        FadeOut(label_t),
-    ]
-    if draw_center_of_mass:
-        animations.append(FadeOut(com_dot))
-    scene.play(*animations)
+
+    def clean_up():
+        animations = [
+            Unwrite(nl),
+            FadeOut(object_renders),
+            FadeOut(velocity_arrows),
+            FadeOut(label_t),
+        ]
+        if draw_center_of_mass:
+            animations.append(FadeOut(com_dot))
+        scene.play(*animations)
+
+    if should_clean_up:
+        clean_up()
+    else:
+        return clean_up

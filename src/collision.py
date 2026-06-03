@@ -47,7 +47,7 @@ class CollisionSystem:
     cor: float
     instants: list[Instant]
 
-    def __init__(self, objects: list[CollisionObject], cor=1):
+    def __init__(self, objects: list[CollisionObject], cor: float = 1.0):
         self.objects = objects
         self.cor = cor  # Coefficient of restitution, 1 for perfectly elastic collisions
         self.instants = [self.Instant(0, deepcopy(objects))]
