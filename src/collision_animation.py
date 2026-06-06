@@ -2,6 +2,8 @@ from manim import *
 from collision import CollisionSystem
 from typing import Callable
 
+config.tex_template.add_to_preamble(r"\usepackage{siunitx}")
+
 
 def animate_system(
     scene: Scene,

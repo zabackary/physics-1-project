@@ -7,13 +7,10 @@ from manim_voiceover.services.gtts import GTTSService
 from collision_animation import animate_system
 from collision import CollisionObject, CollisionSystem
 
-config.tex_template.add_to_preamble(r"\usepackage{siunitx}")
-
-dt = 0.01
-
 
 class OpeningScene(VoiceoverScene):
     def construct(self):
+        config.tex_template.add_to_preamble(r"\usepackage{siunitx}")
         self.set_speech_service(GTTSService())
 
         t1 = Text("What are collisions?")
@@ -50,12 +47,13 @@ class OpeningScene(VoiceoverScene):
 
 class MomentumExplanationScene(VoiceoverScene):
     def construct(self):
+        config.tex_template.add_to_preamble(r"\usepackage{siunitx}")
         self.set_speech_service(GTTSService())
 
         with self.voiceover("But what is momentum?"):
             t3 = MarkupText(
                 "We must first start by examining <b>momentum</b>.",
-            )
+            ).scale(0.9)
             self.play(SpiralIn(t3))
             self.wait(2)
 
@@ -73,7 +71,7 @@ class MomentumExplanationScene(VoiceoverScene):
             self.play(Write(momentum_eq))
 
         with self.voiceover(
-            "For example, if an object were to have mass 1 kg and velocity 2 m/s in the left -- negative -- direction, it would have a momentum of negative one."
+            "For example, if an object were to have mass 2 kg and velocity 3 m/s in the left -- negative -- direction, it would have a momentum of negative six."
         ):
             object = Rectangle(
                 width=2, height=2, color=RED, fill_color=RED, fill_opacity=0.4
@@ -120,6 +118,8 @@ class MomentumExplanationScene(VoiceoverScene):
 
 class MomentumConservationScene(VoiceoverScene):
     def construct(self):
+        config.tex_template.add_to_preamble(r"\usepackage{siunitx}")
+        dt = 0.01
         self.set_speech_service(GTTSService())
 
         with self.voiceover(
@@ -313,6 +313,8 @@ class MomentumConservationScene(VoiceoverScene):
 
 class ElasticAndInelasticScene(VoiceoverScene):
     def construct(self):
+        config.tex_template.add_to_preamble(r"\usepackage{siunitx}")
+        dt = 0.01
         self.set_speech_service(GTTSService())
 
         with self.voiceover(
@@ -415,7 +417,7 @@ class ElasticAndInelasticScene(VoiceoverScene):
                 Write(sound_label),
                 Write(ke_label_2),
             )
-            self.wait(2)
+            self.wait(4)
             self.play(
                 Transform(heat_label, Text("Heat").scale(0.5).move_to(box_heat)),
                 Transform(sound_label, Text("Sound").scale(0.5).move_to(box_sound)),
@@ -441,6 +443,7 @@ class ElasticAndInelasticScene(VoiceoverScene):
 
 class WorkedOutProblemScene(VoiceoverScene):
     def construct(self):
+        config.tex_template.add_to_preamble(r"\usepackage{siunitx}")
         self.set_speech_service(GTTSService())
 
         with self.voiceover(
