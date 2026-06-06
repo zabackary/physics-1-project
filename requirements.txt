@@ -1,2 +1,2 @@
 setuptools<81
-manim_voiceover[gtts]
+manim_voiceover[gtts,recorder]

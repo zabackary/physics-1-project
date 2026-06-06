@@ -1,11 +1,15 @@
 from typing import Callable
 
 from manim import *
-from manim_voiceover import VoiceoverScene
+
+# from manim_voiceover import VoiceoverScene
 from manim_voiceover.services.gtts import GTTSService
 
 from collision_animation import animate_system
 from collision import CollisionObject, CollisionSystem
+from fake_voiceover import FakeVoiceoverScene
+
+VoiceoverScene = FakeVoiceoverScene
 
 
 class OpeningScene(VoiceoverScene):
@@ -13,8 +17,9 @@ class OpeningScene(VoiceoverScene):
         config.tex_template.add_to_preamble(r"\usepackage{siunitx}")
         self.set_speech_service(GTTSService())
 
-        t1 = Text("What are collisions?")
-        self.play(Write(t1))
+        with self.voiceover("What are collisions?"):
+            t1 = Text("What are collisions?")
+            self.play(Write(t1))
         self.wait(1)
 
         with self.voiceover(
