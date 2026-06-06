@@ -719,3 +719,65 @@ class WorkedOutProblemScene(VoiceoverScene):
         ) as tracking:
             self.wait(tracking.duration - 2)
             self.play(Unwrite(momentum_conservation_eq_final, run_time=2))
+
+
+class OutroScene(VoiceoverScene):
+    def construct(self):
+        config.tex_template.add_to_preamble(r"\usepackage{siunitx}")
+        self.set_speech_service(GTTSService())
+
+        with self.voiceover("Thank you for listening!"):
+            t_the_end = Tex(r"\textit{The End}").scale(2)
+            self.play(Write(t_the_end, run_time=3))
+            self.wait(0.5)
+
+            t_animated_with = (
+                Text("Animated with", color=LIGHT_GRAY)
+                .scale(0.4)
+                .next_to(t_the_end, DOWN, buff=1.0)
+            )
+            manim_banner = ManimBanner().scale(0.3).next_to(t_animated_with, DOWN)
+
+            t_produced_for = (
+                Text("Produced for", color=LIGHT_GRAY)
+                .scale(0.4)
+                .next_to(t_the_end, DOWN, buff=1.0)
+                .shift(RIGHT * 2)
+            )
+            t_produced_for_text = (
+                Text("Physics 1, AP (LaPoint)")
+                .scale(0.5)
+                .next_to(t_produced_for, DOWN, buff=0.4)
+            )
+            t_produced_for_school = (
+                Text("Christian Academy in Japan")
+                .scale(0.4)
+                .next_to(t_produced_for_text, DOWN, buff=0.15)
+            )
+
+            self.play(manim_banner.create())
+            self.play(Write(t_animated_with), manim_banner.expand())
+            self.wait(1.5)
+            self.play(
+                t_animated_with.animate(  # type: ignore
+                    rate_func=rate_functions.ease_in_out_back
+                ).shift(LEFT * 2),
+                manim_banner.animate(rate_func=rate_functions.ease_in_out_back).shift(  # type: ignore
+                    LEFT * 2
+                ),
+            )
+            self.play(
+                Write(t_produced_for),
+                Write(t_produced_for_text),
+                Write(t_produced_for_school),
+            )
+            self.wait(3)
+            self.play(
+                Unwrite(t_the_end),
+                Unwrite(t_animated_with),
+                Unwrite(manim_banner),
+                Unwrite(t_produced_for),
+                Unwrite(t_produced_for_text),
+                Unwrite(t_produced_for_school),
+            )
+            self.wait(1)
