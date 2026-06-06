@@ -13,7 +13,12 @@ def animate_system(
     highlight_center_of_mass: bool = False,
     show_energy: bool = False,
     should_clean_up: bool = True,
+    quick: bool = False,
 ) -> Callable[[], None] | None:
+    dummy_hash_mobject = Dot((0.0, system.hash(), 0.0), fill_opacity=0.0)
+    scene.add(dummy_hash_mobject)  # Cache the system's state to cache bust the animation properly
+
+    animations = []
     nl = NumberLine(x_range=x_range, length=10, include_numbers=True)
 
     # Make the circles for each object
@@ -51,23 +56,19 @@ def animate_system(
             )
             + RIGHT * nl.n2p(obj.velocity)[0],
             buff=0.0,
-            stroke_width=1.0,
         ).set_color(obj.color)
         velocity_arrows.add(velocity_arrow)
-    scene.play(Write(nl), Create(velocity_arrows), Create(object_renders))
+    animations.append(Write(nl))
+    animations.append(Create(velocity_arrows))
+    animations.append(Create(object_renders))
 
     # Make the center of mass
     com_dot = Dot(color=GREEN, radius=0.15).move_to(
         nl.n2p(system.instants[0].center_of_mass())
     )
+    
     if draw_center_of_mass:
-        scene.play(Create(com_dot))
-    if highlight_center_of_mass:
-        com_circle = Circle(color=GREEN, radius=0.5).move_to(com_dot)
-        scene.play(Create(com_circle))
-        com_circle_small = Circle(color=GREEN, radius=0.1).move_to(com_dot)
-        scene.play(Transform(com_circle, com_circle_small))
-        scene.remove(com_circle)
+        animations.append(Create(com_dot))
 
     t_tracker = ValueTracker(0.0)
 
@@ -80,7 +81,19 @@ def animate_system(
 
     # Make a label for t (to avoid rendering a bunch of LaTeX, normal text is used)
     label_t = label_tex(system.instants[0]).move_to(DOWN * 2)
-    scene.play(Write(label_t))
+    if quick:
+        animations.append(Create(label_t))
+        scene.play(*animations)
+    else:
+        scene.play(*animations)
+        scene.play(Write(label_t))
+
+    if highlight_center_of_mass:
+        com_circle = Circle(color=GREEN, radius=0.5).move_to(com_dot)
+        scene.play(Create(com_circle))
+        com_circle_small = Circle(color=GREEN, radius=0.1).move_to(com_dot)
+        scene.play(Transform(com_circle, com_circle_small))
+        scene.remove(com_circle)
 
     def at(t_val):
         # Find the instant immediately before t_val
@@ -130,7 +143,7 @@ def animate_system(
     scene.play(
         t_tracker.animate.set_value(system.instants[-1].time),
         run_time=system.instants[-1].time,
-        rate_func=linear,
+        rate_func=linear
     )
     object_renders.remove_updater(object_renders_updater)
     velocity_arrows.remove_updater(velocity_arrows_updater)
@@ -150,6 +163,7 @@ def animate_system(
         if draw_center_of_mass:
             animations.append(FadeOut(com_dot))
         scene.play(*animations)
+        scene.remove(dummy_hash_mobject)
 
     if should_clean_up:
         clean_up()

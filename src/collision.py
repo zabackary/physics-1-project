@@ -4,6 +4,15 @@ from manim import ManimColor
 
 
 class CollisionObject:
+    mass: float
+    velocity: float
+    position: float
+    color: ManimColor
+    radius: float
+
+    """ Internal implementation detail of collision engine """
+    last_collided_with: "CollisionObject | None"
+
     def __init__(
         self,
         mass: float,
@@ -17,6 +26,8 @@ class CollisionObject:
         self.position = position
         self.color = color
         self.radius = radius
+
+        self.last_collided_with = None
 
     def momentum(self):
         return self.mass * self.velocity
@@ -61,6 +72,8 @@ class CollisionSystem:
                 if (
                     abs(self.objects[i].position - self.objects[j].position)
                     < self.objects[i].radius + self.objects[j].radius
+                ) and ( # Prevent multiple collisions in a row between the same objects due to numerical issues
+                    self.objects[i].last_collided_with != self.objects[j] and self.objects[j].last_collided_with != self.objects[i]
                 ):
                     # Collision detected
                     m1, v1 = self.objects[i].mass, self.objects[i].velocity
@@ -75,6 +88,9 @@ class CollisionSystem:
                     self.objects[i].velocity = new_v1
                     self.objects[j].velocity = new_v2
 
+                    self.objects[i].last_collided_with = self.objects[j]
+                    self.objects[j].last_collided_with = self.objects[i]
+
     def simulate(self, total_time: float, dt: float):
         time = 0
         while time < total_time:
@@ -86,3 +102,12 @@ class CollisionSystem:
                 )
             )
             time += dt
+    
+    def hash(self):
+        """ Returns a hash of the system's state for caching purposes. """
+        return hash(
+            tuple(
+                (obj.mass, obj.velocity, obj.position, obj.color, obj.radius)
+                for obj in self.objects
+            )
+        )
